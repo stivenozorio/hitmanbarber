@@ -1,6 +1,7 @@
 (() => {
   const FRAME_COUNT = 192;
-  const framePath = (i) => `assets/frames/f_${String(i + 1).padStart(3, "0")}.webp`;
+  const FRAMES_VERSION = 2;
+  const framePath = (i) => `assets/frames/f_${String(i + 1).padStart(3, "0")}.webp?v=${FRAMES_VERSION}`;
   const VIDEO_END = 0.78;   // share of the hero's scroll that plays the video
   const FOCAL_Y = 0.47;     // vertical focal point in the frame (the logo)
 
