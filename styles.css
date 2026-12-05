@@ -202,3 +202,7 @@ p { margin: 0 0 1em; }
 .lb-prev { left: 8px; top: 50%; transform: translateY(-50%); font-size: 60px; }
 .lb-next { right: 8px; top: 50%; transform: translateY(-50%); font-size: 60px; }
 @media (max-width: 600px) { .lb-nav { top: auto; bottom: 14px; transform: none; } }
+
+.footer-credit { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; font-size: .8rem; letter-spacing: .08em; }
+.footer-credit a { color: var(--text); text-decoration: none; font-weight: 600; }
+.footer-credit a:hover { color: var(--red-2); }
