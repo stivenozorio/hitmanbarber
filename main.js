@@ -7,11 +7,11 @@
 
   const hero = document.getElementById("hero");
   const canvas = document.getElementById("hero-canvas");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   const intro = document.getElementById("hero-intro");
   const outro = document.getElementById("hero-outro");
   const bar = document.getElementById("hero-bar");
-  const shade = hero.querySelector(".hero-shade");
+  const shade = document.getElementById("hero-shade-end");
   const nav = document.getElementById("nav");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -20,31 +20,47 @@
   // ---------- Frames ----------
   const frames = new Array(FRAME_COUNT);
   const loaded = new Uint8Array(FRAME_COUNT);
-  let current = -1;
+  let drawn = -1;
 
+  // Decode each frame up front so Safari never decodes while scrolling.
   function load(i) {
     return new Promise((resolve) => {
       const img = new Image();
       img.decoding = "async";
-      img.onload = () => { frames[i] = img; loaded[i] = 1; resolve(); };
+      img.onload = () => {
+        const done = () => { frames[i] = img; loaded[i] = 1; resolve(); };
+        img.decode ? img.decode().then(done, done) : done();
+      };
       img.onerror = resolve;
       img.src = framePath(i);
     });
   }
 
-  // Load key frames first (every 8th), then fill in, so scrubbing works early.
-  async function loadAll(order) {
-    const queue = order.slice();
+  // Key frames first (every 8th) so scrubbing works early; the rest fill in,
+  // nearest to wherever the visitor currently is.
+  async function loadAll() {
+    const busy = new Uint8Array(FRAME_COUNT);
+    const keys = [];
+    for (let i = 0; i < FRAME_COUNT; i += 8) keys.push(i);
+    keys.push(FRAME_COUNT - 1);
+    const free = (i) => i >= 0 && i < FRAME_COUNT && !loaded[i] && !busy[i];
+    const next = () => {
+      while (keys.length) { const k = keys.shift(); if (free(k)) return k; }
+      const t = Math.round(target);
+      for (let d = 0; d < FRAME_COUNT; d++) {
+        if (free(t + d)) return t + d;
+        if (free(t - d)) return t - d;
+      }
+      return -1;
+    };
     const worker = async () => {
-      while (queue.length) {
-        const i = queue.shift();
-        if (!loaded[i]) {
-          await load(i);
-          if (Math.abs(i - targetFrame()) < 8) requestDraw(true);
-        }
+      for (let i = next(); i !== -1; i = next()) {
+        busy[i] = 1;
+        await load(i);
+        kick();
       }
     };
-    await Promise.all(Array.from({ length: 6 }, worker));
+    await Promise.all(Array.from({ length: 4 }, worker));
   }
 
   function nearestLoaded(i) {
@@ -56,97 +72,115 @@
     return -1;
   }
 
-  // ---------- Canvas ----------
+  // ---------- Layout (measured once, not on every scroll) ----------
+  let heroTop = 0, heroScroll = 1, navH = 64, vw = 0, vh = 0;
+  const SRC_W = 720, SRC_H = 1280;
+
+  function measure() {
+    heroTop = hero.getBoundingClientRect().top + window.scrollY;
+    heroScroll = Math.max(1, hero.offsetHeight - window.innerHeight);
+    navH = nav.offsetHeight;
+  }
+
   function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = canvas.clientWidth, h = canvas.clientHeight;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    current = -1;
-    requestDraw(true);
+    // Never render the canvas sharper than the source frames: extra pixels
+    // cost fill-rate (noticeable in Safari) without adding detail.
+    const fit = Math.max(w / SRC_W, h / SRC_H);
+    const dpr = Math.min(window.devicePixelRatio || 1, Math.max(1, 1 / fit));
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    measure();
+    if (pw === vw && ph === vh) return; // iOS toolbar show/hide: nothing to do
+    vw = pw; vh = ph;
+    canvas.width = pw;
+    canvas.height = ph;
+    drawn = -1;
+    kick();
   }
 
   function drawFrame(i) {
     const img = frames[i];
     if (!img) return;
-    const cw = canvas.width, ch = canvas.height;
-    const scale = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
-    const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
-    const dx = (cw - dw) / 2;
-    // Keep the logo near the middle of the screen when the frame is cropped.
-    const anchor = cw > ch ? 0.4 : 0.5; // sit a bit higher on wide screens, leaving room for the text
-    let dy = ch * anchor - dh * FOCAL_Y;
-    dy = Math.min(0, Math.max(ch - dh, dy));
-    ctx.drawImage(img, dx, dy, dw, dh);
+    const scale = Math.max(vw / SRC_W, vh / SRC_H);
+    const dw = SRC_W * scale, dh = SRC_H * scale;
+    const dx = (vw - dw) / 2;
+    // Keep the logo near the middle; a bit higher on wide screens for the text.
+    const anchor = vw > vh ? 0.4 : 0.5;
+    let dy = vh * anchor - dh * FOCAL_Y;
+    dy = Math.min(0, Math.max(vh - dh, dy));
+    ctx.drawImage(img, Math.round(dx), Math.round(dy), Math.round(dw), Math.round(dh));
   }
 
-  // ---------- Scroll ----------
-  function progress() {
-    const r = hero.getBoundingClientRect();
-    const total = hero.offsetHeight - window.innerHeight;
-    if (total <= 0) return 1;
-    return Math.min(1, Math.max(0, -r.top / total));
-  }
-
-  function targetFrame() {
-    if (reduced) return FRAME_COUNT - 1;
-    const p = Math.min(1, progress() / VIDEO_END);
-    return Math.round(p * (FRAME_COUNT - 1));
-  }
-
+  // ---------- Scroll → frame, smoothed ----------
   const clamp01 = (v) => Math.min(1, Math.max(0, v));
+  let p = reduced ? 1 : 0;           // scroll progress through the hero
+  let target = reduced ? FRAME_COUNT - 1 : 0;
+  let shown = target;                // eased frame position
+  let running = false;
+  let last = { intro: -1, outro: -1, bar: -1, solid: null };
 
-  function update(force) {
-    const p = reduced ? 1 : progress();
+  function readScroll() {
+    p = reduced ? 1 : clamp01((window.scrollY - heroTop) / heroScroll);
+    target = Math.min(1, p / VIDEO_END) * (FRAME_COUNT - 1);
+  }
 
-    const idx = nearestLoaded(targetFrame());
-    if (idx !== -1 && (idx !== current || force)) {
-      drawFrame(idx);
-      current = idx;
+  function paintOverlays() {
+    const introOp = +(1 - clamp01(p / 0.08)).toFixed(3);
+    if (introOp !== last.intro) {
+      intro.style.opacity = introOp;
+      intro.style.visibility = introOp <= 0 ? "hidden" : "visible";
+      last.intro = introOp;
     }
-
-    // Overlays
-    const introOp = 1 - clamp01(p / 0.08);
-    intro.style.opacity = introOp;
-    intro.style.visibility = introOp <= 0 ? "hidden" : "visible";
-
-    const o = clamp01((p - VIDEO_END + 0.04) / 0.14);
-    outro.style.opacity = o;
-    outro.style.transform = `translateY(${(1 - o) * 24}px)`;
-    outro.classList.toggle("on", o > 0.5);
-    shade.style.setProperty("--shade", (0.15 + o * 0.7).toFixed(3));
-
-    bar.style.transform = `scaleX(${p})`;
-    nav.classList.toggle("solid", hero.getBoundingClientRect().bottom <= nav.offsetHeight + 1);
+    const o = +clamp01((p - VIDEO_END + 0.04) / 0.14).toFixed(3);
+    if (o !== last.outro) {
+      outro.style.opacity = o;
+      outro.style.transform = `translate3d(0, ${((1 - o) * 24).toFixed(1)}px, 0)`;
+      outro.classList.toggle("on", o > 0.5);
+      shade.style.opacity = o;
+      last.outro = o;
+    }
+    const b = +p.toFixed(4);
+    if (b !== last.bar) { bar.style.transform = `scaleX(${b})`; last.bar = b; }
+    const solid = window.scrollY >= heroTop + heroScroll + window.innerHeight - navH - 1;
+    if (solid !== last.solid) { nav.classList.toggle("solid", solid); last.solid = solid; }
   }
 
-  let ticking = false, forceNext = false;
-  function requestDraw(force) {
-    forceNext = forceNext || !!force;
-    if (ticking) return;
-    ticking = true;
-    requestAnimationFrame(() => {
-      ticking = false;
-      const f = forceNext; forceNext = false;
-      update(f);
-    });
+  function tick() {
+    readScroll();
+    // Ease toward the target so Safari's momentum scrolling reads as video.
+    const diff = target - shown;
+    shown = Math.abs(diff) < 0.05 ? target : shown + diff * 0.22;
+    const idx = nearestLoaded(Math.round(shown));
+    if (idx !== -1 && idx !== drawn) { drawFrame(idx); drawn = idx; }
+    paintOverlays();
+    if (shown !== target || drawn !== Math.round(target)) {
+      requestAnimationFrame(tick);
+    } else {
+      running = false;
+    }
   }
 
-  window.addEventListener("scroll", () => requestDraw(false), { passive: true });
+  function kick() {
+    if (running) return;
+    running = true;
+    requestAnimationFrame(tick);
+  }
+
+  window.addEventListener("scroll", kick, { passive: true });
   window.addEventListener("resize", resize);
+  window.addEventListener("orientationchange", () => setTimeout(resize, 250));
+  window.addEventListener("load", measure);
+  // Fonts or images above the fold can shift layout once they load.
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);
+  // Coming back from another tab / bfcache in Safari.
+  window.addEventListener("pageshow", () => { measure(); drawn = -1; kick(); });
 
   // ---------- Start ----------
-  const order = [];
-  for (let i = 0; i < FRAME_COUNT; i += 8) order.push(i);
-  order.push(FRAME_COUNT - 1);
-  for (let i = 0; i < FRAME_COUNT; i++) if (!order.includes(i)) order.push(i);
-
-  const start = reduced ? FRAME_COUNT - 1 : 0;
-  load(start).then(() => {
-    resize();
-    loadAll(order);
-  });
   resize();
+  readScroll();
+  shown = target;
+  const first = reduced ? FRAME_COUNT - 1 : Math.round(target);
+  load(first).then(() => { drawn = -1; kick(); loadAll(); });
 
   // ---------- Gallery lightbox ----------
   const shots = Array.from(document.querySelectorAll(".shot"));
