@@ -148,8 +148,42 @@
   });
   resize();
 
+  // ---------- Gallery lightbox ----------
+  const shots = Array.from(document.querySelectorAll(".shot"));
+  const lb = document.getElementById("lightbox");
+  const lbImg = document.getElementById("lb-img");
+  const lbCap = document.getElementById("lb-cap");
+  let lbIndex = 0;
+
+  function showShot(i) {
+    lbIndex = (i + shots.length) % shots.length;
+    const s = shots[lbIndex];
+    lbImg.src = s.dataset.full;
+    lbImg.alt = s.querySelector("img").alt;
+    lbCap.textContent = s.dataset.caption.replace(/&amp;/g, "&");
+  }
+  if (lb && typeof lb.showModal === "function") {
+    shots.forEach((s, i) => s.addEventListener("click", () => { showShot(i); lb.showModal(); }));
+    lb.querySelector(".lb-close").addEventListener("click", () => lb.close());
+    lb.querySelector(".lb-prev").addEventListener("click", () => showShot(lbIndex - 1));
+    lb.querySelector(".lb-next").addEventListener("click", () => showShot(lbIndex + 1));
+    lb.addEventListener("click", (e) => { if (e.target === lb) lb.close(); });
+    lb.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft") showShot(lbIndex - 1);
+      if (e.key === "ArrowRight") showShot(lbIndex + 1);
+    });
+    let x0 = null;
+    lb.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+    lb.addEventListener("touchend", (e) => {
+      if (x0 === null) return;
+      const dx = e.changedTouches[0].clientX - x0;
+      if (Math.abs(dx) > 50) showShot(lbIndex + (dx < 0 ? 1 : -1));
+      x0 = null;
+    });
+  }
+
   // ---------- Reveal sections ----------
-  const revealEls = document.querySelectorAll(".section h2, .section .eyebrow, .about-photo, .about-copy p, .card, .supply-hero, .product, .visit-photo, .lede");
+  const revealEls = document.querySelectorAll(".section h2, .section .eyebrow, .about-photo, .about-copy p, .card, .supply-hero, .product, .visit-photo, .shot, .lede");
   if ("IntersectionObserver" in window && !reduced) {
     const io = new IntersectionObserver((entries) => {
       entries.forEach((e) => {

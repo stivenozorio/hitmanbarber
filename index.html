@@ -43,6 +43,7 @@
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="#about">About</a>
+      <a href="#work">Work</a>
       <a href="#services">Services</a>
       <a href="#supply">Supply</a>
       <a href="#visit">Visit</a>
@@ -90,6 +91,52 @@
             <li><span>✓</span> Licensed Barber</li>
             <li><span>✓</span> Licensed Facial Specialist</li>
           </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="section work" id="work">
+      <div class="wrap">
+        <div class="work-head">
+          <div>
+            <p class="eyebrow red">The work</p>
+            <h2>Fresh out the chair</h2>
+          </div>
+          <a class="btn btn-ghost" href="https://www.instagram.com/hitmanfades/" target="_blank" rel="noopener">More on Instagram</a>
+        </div>
+        <div class="gallery">
+          <button class="shot" type="button" data-full="assets/gallery/braids-fade.webp" data-caption="Braids &amp; fade">
+            <img src="assets/gallery/braids-fade.webp" alt="Braids &amp; fade by Hitman Fades" loading="lazy" width="900" height="1272">
+            <span class="shot-cap">Braids &amp; fade</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/cornrows-skin-fade.webp" data-caption="Cornrows + skin fade">
+            <img src="assets/gallery/cornrows-skin-fade.webp" alt="Cornrows + skin fade by Hitman Fades" loading="lazy" width="900" height="980">
+            <span class="shot-cap">Cornrows + skin fade</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/low-taper.webp" data-caption="Low taper">
+            <img src="assets/gallery/low-taper.webp" alt="Low taper by Hitman Fades" loading="lazy" width="900" height="1262">
+            <span class="shot-cap">Low taper</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/curly-taper.webp" data-caption="Curly top taper">
+            <img src="assets/gallery/curly-taper.webp" alt="Curly top taper by Hitman Fades" loading="lazy" width="900" height="1214">
+            <span class="shot-cap">Curly top taper</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/twists-lineup.webp" data-caption="Twists &amp; line-up">
+            <img src="assets/gallery/twists-lineup.webp" alt="Twists &amp; line-up by Hitman Fades" loading="lazy" width="900" height="1280">
+            <span class="shot-cap">Twists &amp; line-up</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/taper-back.webp" data-caption="Taper — back view">
+            <img src="assets/gallery/taper-back.webp" alt="Taper — back view by Hitman Fades" loading="lazy" width="900" height="1174">
+            <span class="shot-cap">Taper — back view</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/textured-crop.webp" data-caption="Textured crop + high fade">
+            <img src="assets/gallery/textured-crop.webp" alt="Textured crop + high fade by Hitman Fades" loading="lazy" width="900" height="1238">
+            <span class="shot-cap">Textured crop + high fade</span>
+          </button>
+          <button class="shot" type="button" data-full="assets/gallery/textured-crop-front.webp" data-caption="Textured crop — front">
+            <img src="assets/gallery/textured-crop-front.webp" alt="Textured crop — front by Hitman Fades" loading="lazy" width="900" height="1094">
+            <span class="shot-cap">Textured crop — front</span>
+          </button>
         </div>
       </div>
     </section>
@@ -165,7 +212,7 @@
           </div>
         </div>
         <figure class="visit-photo">
-          <img src="assets/img/post-shave-shop.webp" alt="Post-shave treatment at the shop" loading="lazy" width="900" height="1600">
+          <img src="assets/img/benjamin-shop.webp" alt="Benjamin Estrella at his station in The Finest Cut Barber Shop" loading="lazy" width="900" height="1280">
         </figure>
       </div>
     </section>
@@ -185,6 +232,16 @@
       </div>
     </div>
   </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-label="Photo viewer">
+    <button class="lb-close" type="button" aria-label="Close">×</button>
+    <button class="lb-nav lb-prev" type="button" aria-label="Previous photo">‹</button>
+    <figure>
+      <img id="lb-img" alt="">
+      <figcaption id="lb-cap"></figcaption>
+    </figure>
+    <button class="lb-nav lb-next" type="button" aria-label="Next photo">›</button>
+  </dialog>
 
   <script src="main.js"></script>
 </body>
